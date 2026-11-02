@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Nouveau visiteur{% endblock %}
+{% block content %}
+{% set f = form or {} %}
+<h1>Nouveau visiteur</h1>
+<p class="muted">Tapez un nom pour retrouver un visiteur connu, ou photographiez sa pièce d'identité (CIN, passeport, carte de résident, titre de séjour, permis…) : le nom et le numéro sont lus automatiquement. Si la lecture échoue, saisissez-les : rien ne bloque.</p>
+
+<div class="card">
+  <form method="post" enctype="multipart/form-data" data-once>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="visitor_id" id="visitor_id" value="">
+
+    <div class="field">
+      <label for="nom">Nom complet <span class="muted small">(facultatif si vous photographiez la pièce)</span></label>
+      <div class="search">
+        <input id="nom" name="nom" value="{{ f.nom or '' }}" maxlength="120" autocomplete="off"
+               autocapitalize="words" autofocus
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions"
+               placeholder="Rechercher un nom ou un numéro de CIN…">
+        <ul id="suggestions" class="suggest" role="listbox" hidden></ul>
+      </div>
+    </div>
+
+    <div id="known" class="known" hidden>
+      <div class="grow"><strong>Visiteur connu</strong><br><span id="known-text" class="small"></span></div>
+      <a id="known-photo" class="btn btn-sm" target="_blank" rel="noopener">Voir le CIN</a>
+      <button id="known-reset" class="btn btn-sm" type="button">Changer</button>
+    </div>
+
+    <div id="new-block">
+      <div id="homonyme-box" class="alert-box" {% if conflit %}data-force="1"{% else %}hidden{% endif %}>
+        Un visiteur portant ce nom existe déjà dans la liste.
+        <label class="check"><input type="checkbox" name="homonyme" value="1"> C'est une autre personne portant le même nom</label>
+      </div>
+
+      <div class="field">
+        <label>Photo de la pièce d'identité (nouveau visiteur)</label>
+        <div class="photo-slot wide">
+          <img alt="Aperçu du CIN">
+          <span>Toucher pour photographier la pièce</span>
+          <input type="file" name="photo" accept="image/*" capture="environment" required>
+        </div>
+        <input type="hidden" name="rotation" id="rotation" value="0">
+      </div>
+
+      <div id="ocr-status" class="ocr-status" hidden></div>
+
+      <div class="field">
+        <label for="type_piece">Type de pièce</label>
+        <select id="type_piece" name="type_piece">
+          {% for t in types %}<option value="{{ t }}" {% if f.type_piece == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="cin">N° de la pièce <span class="muted small">(rempli automatiquement, à corriger ; facultatif)</span></label>
+        <input id="cin" name="cin" value="{{ f.cin or '' }}" maxlength="24" autocomplete="off" autocapitalize="characters">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="motif">Motif de la visite</label>
+      <div class="motif-row">
+        <select id="motif" name="motif" required>
+          <option value="" disabled {% if not f.motif %}selected{% endif %}>Choisir un motif…</option>
+          {% for m in motifs %}<option value="{{ m }}" {% if f.motif == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
+        </select>
+        <button type="button" id="motif-add" class="btn btn-sm btn-icon" title="Ajouter un nouveau motif" aria-label="Ajouter un nouveau motif">+</button>
+      </div>
+      <div id="motif-new" class="motif-new" hidden>
+        <input id="motif-new-input" maxlength="60" placeholder="Nouveau motif" autocomplete="off">
+        <button type="button" id="motif-save" class="btn btn-sm">Ajouter</button>
+        <button type="button" id="motif-cancel" class="btn btn-ghost btn-sm">Annuler</button>
+      </div>
+      <div id="motif-msg" class="small muted" hidden></div>
+    </div>
+
+    <div class="btn-row">
+      <a class="btn btn-ghost" href="{{ url_for('visits.index') }}">Annuler</a>
+      <button class="btn" type="submit">Enregistrer l'arrivée</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

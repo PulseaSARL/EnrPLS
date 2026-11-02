@@ -1,0 +1,4 @@
+<div class="tabs">
+  <a href="{{ url_for('admin.utilisateurs') }}" class="{{ 'on' if request.endpoint in ('admin.utilisateurs', 'admin.supprimer') }}">Comptes</a>
+  <a href="{{ url_for('admin.audit') }}" class="{{ 'on' if request.endpoint == 'admin.audit' }}">Journal d'audit</a>
+</div>

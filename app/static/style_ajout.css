@@ -1,0 +1,8 @@
+
+/* ---------- Motif de la visite : liste + bouton + ---------- */
+.motif-row{display:flex;gap:.6rem;align-items:stretch}
+.motif-row select{flex:1;min-width:0}
+.btn-icon{width:auto;min-width:3rem;padding:0 1rem;font-size:1.5rem;line-height:1;font-weight:600}
+.motif-new{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem}
+.motif-new input{flex:1;min-width:10rem}
+#motif-msg{margin-top:.4rem}

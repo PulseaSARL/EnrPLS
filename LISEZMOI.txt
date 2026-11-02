@@ -1,0 +1,4 @@
+Passage a Google Sheets - fichiers a copier
+- Remplacez les fichiers de meme nom (config.py, requirements.txt, app\*.py, app\templates\*.html, app\static\app.js).
+- app\static\style_ajout.css : copiez son contenu A LA FIN de app\static\style.css (puis supprimez style_ajout.css).
+- migrate.py n'est plus utilise. Le dossier uploads\ n'est plus utilise.

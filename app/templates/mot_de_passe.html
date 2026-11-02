@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Mon compte{% endblock %}
+{% block content %}
+<h1>Mon compte</h1>
+<p class="muted">{{ current_user.full_name }} · @{{ current_user.username }}</p>
+
+<div class="card">
+  <h3>Changer mon mot de passe</h3>
+  <form method="post" data-once>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label for="ancien">Ancien mot de passe</label><input id="ancien" type="password" name="ancien" autocomplete="current-password" required></div>
+    <div class="field"><label for="nouveau">Nouveau mot de passe</label><input id="nouveau" type="password" name="nouveau" autocomplete="new-password" required></div>
+    <div class="field"><label for="confirm">Confirmer</label><input id="confirm" type="password" name="confirm" autocomplete="new-password" required></div>
+    <p class="muted small">10 caractères minimum, avec lettres, chiffres et au moins un symbole.</p>
+    <button class="btn" type="submit">Enregistrer</button>
+  </form>
+</div>
+{% endblock %}

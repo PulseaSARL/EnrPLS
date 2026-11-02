@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ v.nom_complet }}{% endblock %}
+{% block content %}
+<div class="profile">
+  <div class="avatar-lg">{{ v.nom_complet[:1]|upper }}</div>
+  <div>
+    <h1>{{ v.nom_complet }}</h1>
+    <div class="muted">{{ v.type_piece or 'Pièce' }}{% if v.cin %} · n° {{ v.cin }}{% endif %}</div>
+    <span class="chip chip-blue">{{ visites|length }} visite{{ 's' if visites|length > 1 }}</span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Photo de la pièce d'identité</h3>
+  <div class="cin-photos">
+    <img class="cin" src="{{ url_for('visits.photo', vid=v.id) }}" alt="Photo de la pièce">
+  </div>
+</div>
+
+<div class="card table-wrap">
+  <h3>Visites</h3>
+  <table>
+    <tr><th>Arrivée</th><th>Sortie</th><th>Motif</th><th>Enregistré par</th></tr>
+    {% for x in visites %}
+    <tr>
+      <td>{{ x.arrivee.strftime('%d/%m/%Y %H:%M') }}</td>
+      <td>{% if x.sortie %}{{ x.sortie.strftime('%d/%m/%Y %H:%M') }}{% else %}<span class="chip chip-ok">Présent</span>{% endif %}</td>
+      <td>{{ x.motif }}</td>
+      <td>{{ x.enregistre_par.full_name }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{
+    auto_https disable_redirects
+}
+
+https://visiteurs.internal, https://192.168.56.154 {
+    tls D:/projet/ENRpls/certs/cert.pem D:/projet/ENRpls/certs/key.pem
+    reverse_proxy 127.0.0.1:8000
+}
+
+# T??l??chargement du certificat de confiance pour les t??l??phones (voir ??tape 4)
+http://192.168.56.154:8454 {
+    root * D:/projet/ENRpls/ca-public
+    file_server
+}

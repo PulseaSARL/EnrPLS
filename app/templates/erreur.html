@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Registre indisponible{% endblock %}
+{% block content %}
+<h1>Registre momentanément indisponible</h1>
+<div class="card">
+  <p>L'application n'arrive pas à joindre le registre Google (Sheets ou Drive). Aucune donnée n'est perdue.</p>
+  <p class="muted">Réessayez dans une minute. Si le message revient, prévenez l'administrateur.</p>
+  <div class="btn-row"><a class="btn" href="{{ url_for('visits.index') }}">Réessayer</a></div>
+</div>
+{% endblock %}

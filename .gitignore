@@ -1,0 +1,15 @@
+venv/
+__pycache__/
+*.pyc
+.env
+data/
+uploads/
+client.json
+client_secret*.json
+*.pem
+*.key
+tools/
+*.db
+*.sqlite
+instance/
+secrets/clientauth.json

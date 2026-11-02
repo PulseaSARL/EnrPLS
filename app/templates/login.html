@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Connexion{% endblock %}
+{% block bodyclass %}auth{% endblock %}
+{% block content %}
+<div class="auth-card">
+    <img src="{{ url_for('static', filename='logo.png') }}" alt="Pulsea" class="auth-logo-img">
+  <h1>Registre des visiteurs</h1>
+  <p class="muted">Connectez-vous avec votre compte personnel.</p>
+  <form method="post" data-once>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="username">Identifiant</label>
+      <input id="username" name="username" autocomplete="username" autocapitalize="none" autofocus required>
+    </div>
+    <div class="field">
+      <label for="password">Mot de passe</label>
+      <input id="password" type="password" name="password" autocomplete="current-password" required>
+    </div>
+    <button class="btn btn-lg" type="submit">Se connecter</button>
+  </form>
+</div>
+{% endblock %}

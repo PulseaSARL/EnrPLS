@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Comptes{% endblock %}
+{% block content %}
+<h1>Gestion</h1>
+{% include "_admin_tabs.html" %}
+
+<div class="card">
+  <h3>Créer un compte</h3>
+  <form method="post" data-once>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="grid-2">
+      <div class="field"><label for="username">Identifiant</label><input id="username" name="username" autocapitalize="none" required></div>
+      <div class="field"><label for="full_name">Nom complet</label><input id="full_name" name="full_name" required></div>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label for="password">Mot de passe provisoire</label><input id="password" type="password" name="password" autocomplete="new-password" required></div>
+      <div class="field">
+        <label for="role">Rôle</label>
+        <select id="role" name="role"><option value="cadre">Cadre</option><option value="admin">Administrateur</option></select>
+      </div>
+    </div>
+    <button class="btn" type="submit">Créer le compte</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3>Comptes ({{ users|length }})</h3>
+  {% for u in users %}
+  <div class="urow">
+    <div class="avatar-lg sm">{{ u.full_name[:1]|upper }}</div>
+    <div class="grow">
+      <strong>{{ u.full_name }}</strong>{% if u.id == current_user.id %} <span class="chip chip-blue">vous</span>{% endif %}<br>
+      <span class="muted small">@{{ u.username }}</span>
+    </div>
+    <span class="chip {{ 'chip-blue' if u.role == 'admin' }}">{{ 'Administrateur' if u.role == 'admin' else 'Cadre' }}</span>
+    <span class="chip {{ 'chip-ok' if u.actif else 'chip-err' }}">{{ 'Actif' if u.actif else 'Désactivé' }}</span>
+    {% if u.id != current_user.id %}
+    <div class="actions">
+      <form method="post" action="{{ url_for('admin.basculer', uid=u.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-ghost btn-sm" type="submit">{{ 'Désactiver' if u.actif else 'Réactiver' }}</button>
+      </form>
+      <a class="btn btn-danger btn-sm" href="{{ url_for('admin.supprimer', uid=u.id) }}">Supprimer</a>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

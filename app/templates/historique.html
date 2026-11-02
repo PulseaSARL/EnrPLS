@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Historique{% endblock %}
+{% block content %}
+<h1>Historique</h1>
+
+<div class="card">
+  <form method="get">
+    <div class="grid-2">
+      <div class="field"><label for="q">Nom du visiteur</label><input id="q" name="q" value="{{ q }}"></div>
+      <div class="field"><label for="date">Date d'arrivée</label><input id="date" type="date" name="date" value="{{ date }}"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" type="submit">Rechercher</button>
+      {% if current_user.role == 'admin' %}
+        <a class="btn btn-ghost" href="{{ url_for('admin.export_csv') }}">Exporter en CSV</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="card table-wrap">
+  <table>
+    <tr><th>Visiteur</th><th>Arrivée</th><th>Sortie</th><th>Motif</th><th>Enregistré par</th></tr>
+    {% for v in pagination.items %}
+    <tr>
+      <td><a href="{{ url_for('visits.visiteur', vid=v.visitor.id) }}"><strong>{{ v.visitor.nom_complet }}</strong></a></td>
+      <td>{{ v.arrivee.strftime('%d/%m/%Y %H:%M') }}</td>
+      <td>{% if v.sortie %}{{ v.sortie.strftime('%d/%m/%Y %H:%M') }}{% else %}<span class="chip chip-ok">Présent</span>{% endif %}</td>
+      <td>{{ v.motif }}</td>
+      <td>{{ v.enregistre_par.full_name }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="empty">Aucun résultat.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="pager">
+  {% if pagination.has_prev %}<a class="btn btn-ghost" href="{{ url_for('visits.historique', page=pagination.prev_num, q=q, date=date) }}">← Précédent</a>{% endif %}
+  {% if pagination.has_next %}<a class="btn btn-ghost" href="{{ url_for('visits.historique', page=pagination.next_num, q=q, date=date) }}">Suivant →</a>{% endif %}
+</div>
+{% endblock %}

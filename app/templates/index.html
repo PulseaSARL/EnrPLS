@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Visiteurs présents{% endblock %}
+{% block content %}
+<h1>Bonjour {{ current_user.full_name.split(' ')[0] }}</h1>
+<p class="muted">{{ now.strftime('%d/%m/%Y') }}</p>
+
+<div class="stats">
+  <div class="stat"><div class="stat-n">{{ presents|length }}</div><div class="stat-l">Présents actuellement</div></div>
+  <div class="stat"><div class="stat-n">{{ total_jour }}</div><div class="stat-l">Visites aujourd'hui</div></div>
+</div>
+
+<a class="btn btn-lg" href="{{ url_for('visits.nouvelle_visite') }}">+ Nouveau visiteur</a>
+
+<h2 class="section">Visiteurs présents</h2>
+{% for v in presents %}
+  {% set mins = ((now - v.arrivee).total_seconds() // 60)|int %}
+  <article class="visit">
+    <div class="avatar-lg">{{ v.visitor.nom_complet[:1]|upper }}</div>
+    <div>
+      <a class="visit-name" href="{{ url_for('visits.visiteur', vid=v.visitor.id) }}">{{ v.visitor.nom_complet }}</a>
+      <div class="visit-meta">
+        <span class="chip chip-blue">Arrivé {{ v.arrivee.strftime('%d/%m %H:%M') }}</span>
+        <span class="chip">Depuis {{ mins // 60 }} h {{ '%02d'|format(mins % 60) }}</span>
+        {% if mins > 600 %}<span class="chip chip-warn">À vérifier : plus de 10 h</span>{% endif %}
+      </div>
+      <div>{{ v.motif }}</div>
+      <div class="muted small">Enregistré par {{ v.enregistre_par.full_name }}</div>
+    </div>
+    <form class="visit-action" method="post" action="{{ url_for('visits.sortie', visit_id=v.id) }}" data-once>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-danger" type="submit">Enregistrer la sortie</button>
+    </form>
+  </article>
+{% else %}
+  <div class="card empty">Aucun visiteur présent pour le moment.</div>
+{% endfor %}
+{% endblock %}

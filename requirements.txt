@@ -1,0 +1,14 @@
+Flask>=3.0
+Flask-SQLAlchemy>=3.1
+Flask-Login>=0.6.3
+Flask-WTF>=1.2
+argon2-cffi>=23.1
+cryptography>=43
+Pillow>=10.4
+waitress>=3.0
+python-dotenv>=1.0
+rapidocr-onnxruntime
+gspread>=6.0,<7
+google-auth>=2.30
+google-api-python-client>=2.130
+google-auth-oauthlib>=1.2

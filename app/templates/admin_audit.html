@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Journal d'audit{% endblock %}
+{% block content %}
+<h1>Gestion</h1>
+{% include "_admin_tabs.html" %}
+
+<div class="card table-wrap">
+  <h3>300 dernières actions</h3>
+  <table>
+    <tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Détail</th></tr>
+    {% for l in lignes %}
+    <tr>
+      <td>{{ l.at.strftime('%d/%m/%Y %H:%M:%S') }}</td>
+      <td>
+        {% if l.user %}
+          {{ l.user.full_name }}
+          {% if l.user.username.startswith('supprime_') %}<span class="chip chip-err">compte supprimé</span>
+          {% else %}<span class="muted small">@{{ l.user.username }}</span>{% endif %}
+        {% else %}—{% endif %}
+      </td>
+      <td><span class="chip">{{ l.action }}</span></td>
+      <td>{{ l.detail }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

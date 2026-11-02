@@ -1,0 +1,60 @@
+{% macro ico(n) -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if n == 'logo' %}<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>
+{%- elif n == 'users' %}<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+{%- elif n == 'plus' %}<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/>
+{%- elif n == 'clock' %}<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+{%- elif n == 'shield' %}<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+{%- elif n == 'user' %}<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+{%- elif n == 'logout' %}<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>
+{%- endif %}
+</svg>
+{%- endmacro %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}Registre des visiteurs{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="manifest" href="{{ url_for('pwa.manifest') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+{% set ep = request.endpoint or '' %}
+{% if current_user.is_authenticated %}
+<header class="topbar">
+  <a class="brand" href="{{ url_for('visits.index') }}"><img src="{{ url_for('static', filename='logo.png') }}" alt="Pulsea" class="brand-logo"><span class="brand-sub">Registre visiteurs</span></a>
+
+  <nav class="nav" aria-label="Navigation principale">
+    <a href="{{ url_for('visits.index') }}" class="{{ 'active' if ep == 'visits.index' }}">{{ ico('users') }}<span>Présents</span></a>
+    <a href="{{ url_for('visits.nouvelle_visite') }}" class="cta {{ 'active' if ep == 'visits.nouvelle_visite' }}">{{ ico('plus') }}<span>Nouveau</span></a>
+    <a href="{{ url_for('visits.historique') }}" class="{{ 'active' if ep in ('visits.historique', 'visits.visiteur') }}">{{ ico('clock') }}<span>Historique</span></a>
+    {% if current_user.role == 'admin' %}
+    <a href="{{ url_for('admin.utilisateurs') }}" class="{{ 'active' if ep.startswith('admin.') }}">{{ ico('shield') }}<span>Gestion</span></a>
+    {% endif %}
+    <a href="{{ url_for('auth.mot_de_passe') }}" class="{{ 'active' if ep == 'auth.mot_de_passe' }}">{{ ico('user') }}<span>Compte</span></a>
+  </nav>
+
+  <div class="userbox">
+    <div class="avatar">{{ current_user.full_name[:1]|upper }}</div>
+    <div class="who">{{ current_user.full_name }}<small>{{ 'Administrateur' if current_user.role == 'admin' else 'Cadre' }}</small></div>
+    <form method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="logout" type="submit" title="Se déconnecter" aria-label="Se déconnecter">{{ ico('logout') }}</button>
+    </form>
+  </div>
+</header>
+{% endif %}
+
+<main>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

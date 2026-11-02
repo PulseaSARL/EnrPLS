@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Supprimer un compte{% endblock %}
+{% block content %}
+<h1>Supprimer un compte</h1>
+{% include "_admin_tabs.html" %}
+
+<div class="card">
+  <div class="profile">
+    <div class="avatar-lg">{{ user.full_name[:1]|upper }}</div>
+    <div>
+      <strong>{{ user.full_name }}</strong><br>
+      <span class="muted">@{{ user.username }}</span>
+    </div>
+  </div>
+
+  {% if historique %}
+    <div class="alert-box">
+      Ce compte a déjà été utilisé. Son <strong>login sera supprimé</strong> (connexion impossible, identifiant libéré),
+      mais son nom restera affiché dans l'historique des visites et le journal d'audit pour garder la traçabilité.
+    </div>
+  {% else %}
+    <div class="alert-box">
+      Ce compte n'a jamais été utilisé : il sera <strong>supprimé définitivement</strong>.
+    </div>
+  {% endif %}
+
+  <form method="post" data-once>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="password">Confirmez avec votre mot de passe administrateur</label>
+      <input id="password" type="password" name="password" autocomplete="current-password" required autofocus>
+    </div>
+    <div class="btn-row">
+      <a class="btn btn-ghost" href="{{ url_for('admin.utilisateurs') }}">Annuler</a>
+      <button class="btn btn-danger" type="submit">Supprimer</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
