@@ -75,6 +75,19 @@
       <div id="motif-msg" class="small muted" hidden></div>
     </div>
 
+    <div id="groupe-box" class="groupe-box" {% if not groupe %}hidden{% endif %}>
+      <div class="field">
+        <label for="nb_visiteurs">Nombre de visiteurs</label>
+        <input id="nb_visiteurs" name="nb_visiteurs" type="number" inputmode="numeric" min="2" max="500"
+               value="{{ f.nb_visiteurs or '' }}" {% if groupe %}required{% endif %}>
+      </div>
+      <div class="field">
+        <label for="entreprise">Nom de l'entreprise</label>
+        <input id="entreprise" name="entreprise" maxlength="80" autocomplete="organization"
+               value="{{ f.entreprise or '' }}" {% if groupe %}required{% endif %}>
+      </div>
+    </div>
+
     <div class="btn-row">
       <a class="btn btn-ghost" href="{{ url_for('visits.index') }}">Annuler</a>
       <button class="btn" type="submit">Enregistrer l'arrivée</button>

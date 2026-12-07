@@ -331,6 +331,7 @@ function initRecherche() {
           motifSel.appendChild(o);
         });
         motifSel.value = x.j.motif;
+        if (typeof majGroupe === "function") majGroupe();
         motifBox.hidden = true;
         motifMessage(x.j.cree ? "Motif ajouté à la liste." : "Ce motif existe déjà : sélectionné.");
       })
@@ -338,6 +339,34 @@ function initRecherche() {
         motifSave.disabled = false;
         motifMessage("Le serveur n'a pas répondu. Réessayez.", true);
       });
+  }
+
+  // Visite groupée : affiche « nombre de visiteurs » et « entreprise » (obligatoires dans ce cas)
+  var groupeBox = document.getElementById("groupe-box");
+  var groupeNb = document.getElementById("nb_visiteurs");
+  var groupeEnt = document.getElementById("entreprise");
+  if (groupeBox) {
+    var stg = document.createElement("style");
+    stg.textContent =
+      ".groupe-box{display:grid;grid-template-columns:1fr;gap:0 1rem;padding:.9rem 1rem .2rem;margin-bottom:1rem;border:1px solid #dbe3ee;border-radius:12px;background:rgba(20,56,95,.04)}" +
+      ".groupe-box[hidden]{display:none}" +
+      "@media (min-width:600px){.groupe-box{grid-template-columns:11rem 1fr}}";
+    document.head.appendChild(stg);
+  }
+  function majGroupe() {
+    if (!motifSel || !groupeBox) return;
+    var m = (motifSel.value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    var groupe = m.indexOf("group") !== -1;
+    groupeBox.hidden = !groupe;
+    groupeNb.required = groupe;
+    groupeEnt.required = groupe;
+    if (groupe && !groupeNb.value) { groupeNb.focus(); }
+  }
+  if (motifSel && groupeBox) {
+    motifSel.addEventListener("change", majGroupe);
+    // le bouton « + » change la valeur par programme : on surveille aussi la liste elle-même
+    new MutationObserver(majGroupe).observe(motifSel, { childList: true });
+    majGroupe();
   }
 
   if (motifSel && motifAdd) {

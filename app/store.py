@@ -8,6 +8,7 @@ Les comptes des cadres et le journal d'audit restent dans la base locale du serv
 """
 import re
 import secrets
+import logging
 import threading
 import time
 import unicodedata
@@ -20,7 +21,8 @@ ONGLETS = {
     "Visiteurs": ["id", "nom_complet", "nom_cle", "type_piece", "numero_piece",
                   "photo_drive_id", "cree_le", "cree_par_id", "cree_par_nom"],
     "Visites": ["id", "visiteur_id", "visiteur_nom", "arrivee", "sortie", "motif",
-                "enregistre_par_id", "enregistre_par_nom", "cloture_par_id", "cloture_par_nom"],
+                "enregistre_par_id", "enregistre_par_nom", "cloture_par_id", "cloture_par_nom",
+                "nb_visiteurs", "entreprise"],
     "Motifs": ["motif", "actif", "ajoute_par", "ajoute_le"],
 }
 
@@ -49,6 +51,15 @@ def cle_nom(valeur):
     texte = unicodedata.normalize("NFKD", valeur or "")
     texte = "".join(c for c in texte if not unicodedata.combining(c))
     return " ".join(texte.lower().split())
+
+
+def est_groupe(motif):
+    """Vrai pour le motif « Visites groupés » (écrit au singulier, au féminin… : on cherche « group »)."""
+    return "group" in cle_nom(motif)
+
+
+def nettoyer_entreprise(valeur):
+    return " ".join((valeur or "").split())[:80]
 
 
 def valider_id(valeur):
@@ -110,6 +121,9 @@ class MemoireBackend:
     def entetes(self, onglet):
         return list(self.tables[onglet][0])
 
+    def completer_entetes(self, onglet, entetes):
+        self.tables[onglet][0] = list(entetes)
+
     def colonne_ids(self, onglet):
         return [l[0] if l else "" for l in self.tables[onglet]]
 
@@ -155,7 +169,10 @@ class Store:
                     self.b.creer_onglet(nom, entetes)
                 else:
                     actuels = [c.strip() for c in self.b.entetes(nom)][:len(entetes)]
-                    if actuels != entetes:
+                    if actuels and len(actuels) < len(entetes) and actuels == entetes[:len(actuels)]:
+                        # classeur créé avant l'ajout de colonnes : on complète la ligne d'en-têtes
+                        self.b.completer_entetes(nom, entetes)
+                    elif actuels != entetes:
                         raise StoreError(
                             f"L'onglet « {nom} » a des en-têtes modifiés. Attendu : {', '.join(entetes)}."
                         )
@@ -167,6 +184,9 @@ class Store:
 
     # ------------------------------------------------------------ lecture
     def _records(self, onglet, frais=False):
+        c = self._cache.get(onglet)
+        if c and not frais and time.monotonic() - c[0] < self.ttl:
+            return c[1]  # cache frais : aucune attente (le verrou Google n'est pas pris)
         with self._verrou:
             if not self._pret:
                 self.preparer()
@@ -186,9 +206,33 @@ class Store:
             return recs
 
     def _ajouter_ligne(self, onglet, valeurs):
-        ligne = [str(valeurs.get(h, "")) for h in ONGLETS[onglet]]
+        entetes = ONGLETS[onglet]
+        ligne = [str(valeurs.get(h, "")) for h in entetes]
         self.b.ajouter(onglet, ligne)
-        self._cache.pop(onglet, None)
+        c = self._cache.get(onglet)
+        if c:  # on ajoute la ligne au cache (même heure de lecture) : pas de relecture de la feuille
+            d = dict(zip(entetes, ligne))
+            d["_ligne"] = 0  # numéro inconnu ; les modifications relisent toujours la colonne des identifiants
+            self._cache[onglet] = (c[0], c[1] + [d])
+
+    def demarrer_rafraichissement(self):
+        """Relit les 3 onglets en arrière-plan : les pages ne attendent jamais une lecture Google."""
+        if getattr(self, "_thread", None):
+            return
+
+        def boucle():
+            while True:
+                time.sleep(max(20, self.ttl * 0.5))
+                try:
+                    with self._verrou:
+                        self.preparer()
+                        for onglet in ("Visiteurs", "Visites", "Motifs"):
+                            self._records(onglet, frais=True)
+                except Exception as e:  # une panne passagère ne doit pas arrêter la boucle
+                    logging.getLogger("registre.google").warning("Rafraîchissement impossible : %s", e)
+
+        self._thread = threading.Thread(target=boucle, name="rafraichissement-google", daemon=True)
+        self._thread.start()
 
     def snapshot(self):
         """Renvoie (visiteurs par id, visites) sous forme d'objets reliés entre eux."""
@@ -212,12 +256,19 @@ class Store:
             if v is None or arrivee is None:
                 continue  # ligne incomplète ou modifiée à la main
             cloture = r["cloture_par_nom"].strip() or r["cloture_par_id"].strip()
+            nb = _entier(r["nb_visiteurs"])
+            entreprise = r["entreprise"].strip()
+            detail = " · ".join(p for p in (entreprise, f"{nb} visiteurs" if nb else "") if p)
             x = SimpleNamespace(
                 id=r["id"],
                 visitor=v,
                 arrivee=arrivee,
                 sortie=_lire_date(r["sortie"]),
-                motif=r["motif"],
+                motif_brut=r["motif"],
+                nb_visiteurs=nb,
+                entreprise=entreprise,
+                # texte affiché dans les pages existantes : « Visites groupés — ACME · 12 visiteurs »
+                motif=f'{r["motif"]} — {detail}' if detail else r["motif"],
                 entered_by=_entier(r["enregistre_par_id"]),
                 closed_by=_entier(r["cloture_par_id"]),
                 enregistre_par=SimpleNamespace(full_name=r["enregistre_par_nom"] or "—"),
@@ -251,10 +302,11 @@ class Store:
             })
             return SimpleNamespace(id=ident, nom_complet=nom, visits=[])
 
-    def creer_visite(self, visiteur, motif, user):
-        """Renvoie l'identifiant de la visite, ou None si le visiteur est déjà présent."""
+    def creer_visite(self, visiteur, motif, user, nb_visiteurs=None, entreprise=""):
+        """Renvoie l'identifiant de la visite, ou None si le visiteur est déjà présent.
+        nb_visiteurs et entreprise ne sont renseignés que pour une visite groupée."""
         with self._verrou:
-            for r in self._records("Visites", frais=True):  # lecture fraîche : évite les doublons
+            for r in self._records("Visites"):  # cache tenu à jour par nos écritures : pas de relecture
                 if r["visiteur_id"] == visiteur.id and not r["sortie"].strip():
                     return None
             ident = secrets.token_hex(6)
@@ -262,11 +314,13 @@ class Store:
                 "id": ident, "visiteur_id": visiteur.id, "visiteur_nom": visiteur.nom_complet,
                 "arrivee": _fmt(datetime.now()), "sortie": "", "motif": motif,
                 "enregistre_par_id": user.id, "enregistre_par_nom": user.full_name,
+                "nb_visiteurs": nb_visiteurs if (nb_visiteurs and est_groupe(motif)) else "",
+                "entreprise": nettoyer_entreprise(entreprise) if est_groupe(motif) else "",
             })
             return ident
 
     def cloturer_visite(self, visit_id, user):
-        """'ok', 'deja' (déjà clôturée) ou 'introuvable'."""
+        """'ok', 'deja' (déjà clôturée) ou 'introuvable'. Deux appels Google : colonne des id + écriture."""
         with self._verrou:
             if not self._pret:
                 self.preparer()
@@ -275,17 +329,22 @@ class Store:
                 return "introuvable"
             numero = ids.index(visit_id) + 1
             entetes = ONGLETS["Visites"]
-            ligne = [str(x) for x in self.b.lire_ligne("Visites", numero)]
-            ligne += [""] * (len(entetes) - len(ligne))
-            if ligne[entetes.index("sortie")].strip():
-                self._cache.pop("Visites", None)
+            en_cache = next((r for r in self._records("Visites") if r["id"] == visit_id), None)
+            if en_cache is not None:
+                deja = bool(en_cache["sortie"].strip())
+            else:  # visite créée à la main depuis le dernier chargement : on relit cette ligne
+                ligne = [str(x) for x in self.b.lire_ligne("Visites", numero)]
+                ligne += [""] * (len(entetes) - len(ligne))
+                deja = bool(ligne[entetes.index("sortie")].strip())
+            if deja:
                 return "deja"
-            self.b.modifier("Visites", numero, {
-                "sortie": _fmt(datetime.now()),
-                "cloture_par_id": str(user.id),
-                "cloture_par_nom": user.full_name,
-            })
-            self._cache.pop("Visites", None)
+            maj = {"sortie": _fmt(datetime.now()), "cloture_par_id": str(user.id),
+                   "cloture_par_nom": user.full_name}
+            self.b.modifier("Visites", numero, maj)
+            if en_cache is not None:
+                en_cache.update(maj)  # le cache reflète déjà la sortie
+            else:
+                self._cache.pop("Visites", None)
             return "ok"
 
     # ------------------------------------------------------------ motifs
@@ -335,7 +394,10 @@ def init_store(app):
                                 app.config["GOOGLE_SHEET_ID"],
                                 app.config["GOOGLE_DRIVE_FOLDER_ID"],
                                 app.config["GOOGLE_STATE_FILE"])
-    store = Store(backend, ttl=app.config["SHEETS_CACHE_SECONDS"])
+    ttl = app.config["SHEETS_CACHE_SECONDS"]
+    if kind != "memory":
+        ttl = max(ttl, 30)  # avec le rafraîchissement en arrière-plan, 30 s à 60 s suffisent et ménagent le quota
+    store = Store(backend, ttl=ttl)
     app.extensions["store"] = store
     try:
         store.preparer()
@@ -343,6 +405,8 @@ def init_store(app):
         app.logger.error("Google Sheets non prêt au démarrage : %s", e)
     except Exception:
         app.logger.exception("Google Sheets non prêt au démarrage")
+    if kind != "memory":
+        store.demarrer_rafraichissement()
 
 
 def get_store():

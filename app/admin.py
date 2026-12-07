@@ -149,7 +149,8 @@ def _cellule(valeur):
 def export_csv():
     out = io.StringIO()
     w = csv.writer(out, delimiter=";")
-    w.writerow(["Visiteur", "Arrivée", "Sortie", "Motif", "Enregistré par", "Clôturé par"])
+    w.writerow(["Visiteur", "Arrivée", "Sortie", "Motif", "Nombre de visiteurs", "Entreprise",
+                "Enregistré par", "Clôturé par"])
     _, visites = get_store().snapshot()
     visites = sorted(visites, key=lambda x: x.arrivee, reverse=True)
     for v in visites:
@@ -157,7 +158,9 @@ def export_csv():
             _cellule(v.visitor.nom_complet),
             v.arrivee.strftime("%d/%m/%Y %H:%M"),
             v.sortie.strftime("%d/%m/%Y %H:%M") if v.sortie else "",
-            _cellule(v.motif),
+            _cellule(v.motif_brut),
+            v.nb_visiteurs or "",
+            _cellule(v.entreprise),
             _cellule(v.enregistre_par.full_name),
             _cellule(v.cloture_par.full_name) if v.cloture_par else "",
         ])

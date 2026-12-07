@@ -9,7 +9,7 @@ from . import db
 from .models import log_action
 from .ocr import TYPES_PIECE, lire_cin
 from .security import chiffrer_photo, dechiffrer_photo
-from .store import Page, cle_nom, get_store, valider_id
+from .store import Page, cle_nom, est_groupe, get_store, nettoyer_entreprise, valider_id
 
 bp = Blueprint("visits", __name__)
 
@@ -131,17 +131,36 @@ def nouvelle_visite():
     motif_saisi = request.form.get("motif", "").strip()
     vid = valider_id(request.form.get("visitor_id", ""))
     type_piece = normaliser_type(request.form.get("type_piece"))
-    form = {"nom": nom, "cin": cin, "motif": motif_saisi, "type_piece": type_piece}
+    entreprise = nettoyer_entreprise(request.form.get("entreprise"))
+    nb_saisi = (request.form.get("nb_visiteurs") or "").strip()
+    form = {"nom": nom, "cin": cin, "motif": motif_saisi, "type_piece": type_piece,
+            "entreprise": entreprise, "nb_visiteurs": nb_saisi}
 
     def reafficher(conflit=False):
         return render_template("nouvelle_visite.html", form=form, conflit=conflit,
-                               types=TYPES_PIECE, motifs=motifs)
+                               types=TYPES_PIECE, motifs=motifs, groupe=est_groupe(motif_saisi))
 
     # Le motif doit venir de la liste (le bouton « + » permet d'en ajouter)
     motif = next((m for m in motifs if cle_nom(m) == cle_nom(motif_saisi)), None)
     if not motif:
         flash("Choisissez un motif dans la liste, ou ajoutez-en un avec le bouton +.", "error")
         return reafficher()
+
+    # Visite groupée : le nombre de visiteurs et l'entreprise sont obligatoires
+    nb_visiteurs = None
+    if est_groupe(motif):
+        try:
+            nb_visiteurs = int(nb_saisi)
+        except ValueError:
+            nb_visiteurs = 0
+        if not 2 <= nb_visiteurs <= 500:
+            flash("Visite groupée : indiquez le nombre de visiteurs (entre 2 et 500).", "error")
+            return reafficher()
+        if len(entreprise) < 2:
+            flash("Visite groupée : indiquez le nom de l'entreprise.", "error")
+            return reafficher()
+    else:
+        entreprise = ""
 
     visiteurs, _ = s.snapshot()
 
@@ -185,11 +204,11 @@ def nouvelle_visite():
         photo_id = s.deposer_photo(donnees)
         visiteur = s.creer_visiteur(nom, cin, type_piece, photo_id, current_user)
 
-    if s.creer_visite(visiteur, motif, current_user) is None:
+    if s.creer_visite(visiteur, motif, current_user, nb_visiteurs, entreprise) is None:
         flash("Ce visiteur est déjà enregistré comme présent.", "error")
         return redirect(url_for("visits.index"))
 
-    log_action("visite_creee", f"visiteur {visiteur.id}")
+    log_action("visite_creee", f"visiteur {visiteur.id}" + (f" (groupe de {nb_visiteurs})" if nb_visiteurs else ""))
     db.session.commit()
     flash(f"{visiteur.nom_complet} enregistré(e).", "ok")
     return redirect(url_for("visits.index"))

@@ -7,6 +7,7 @@ Deux modes, détectés d'après le fichier JSON indiqué dans GOOGLE_CREDENTIALS
 """
 import io
 import json
+import logging
 import time
 from pathlib import Path
 
@@ -44,14 +45,29 @@ def _statut(e):
     return 0
 
 
+_log = logging.getLogger("registre.google")
+
+
+def _journal(fonction, debut):
+    """Signale dans les journaux tout appel Google qui dépasse 1 s (journalctl -u visiteurs)."""
+    duree = time.monotonic() - debut
+    if duree > 1.0:
+        nom = getattr(fonction, "__name__", None) or getattr(getattr(fonction, "__func__", None), "__name__", "appel")
+        _log.warning("Appel Google lent : %s (%.1f s)", nom, duree)
+
+
 def _appel(fonction, *args, **kwargs):
     """Appelle Google avec 3 essais en cas de quota dépassé (429) ou d'erreur serveur."""
     derniere = None
     for essai in range(3):
+        debut = time.monotonic()
         try:
-            return fonction(*args, **kwargs)
+            res = fonction(*args, **kwargs)
+            _journal(fonction, debut)
+            return res
         except (gspread.exceptions.APIError, HttpError) as e:
             derniere = e
+            _journal(fonction, debut)
             if _statut(e) in (429, 500, 502, 503, 504) and essai < 2:
                 time.sleep(2 * (essai + 1))
                 continue
@@ -165,6 +181,12 @@ class GoogleBackend:
     def entetes(self, onglet):
         return _appel(self._ws(onglet).row_values, 1)
 
+    def completer_entetes(self, onglet, entetes):
+        ws = self._ws(onglet)
+        if getattr(ws, "col_count", 0) < len(entetes):
+            _appel(ws.resize, cols=len(entetes))  # la feuille doit avoir assez de colonnes
+        _appel(ws.update, range_name="A1", values=[entetes], raw=True)
+
     def lire(self, onglet):
         return _appel(self._ws(onglet).get_all_values)
 
@@ -181,9 +203,9 @@ class GoogleBackend:
     def modifier(self, onglet, numero, valeurs):
         ws = self._ws(onglet)
         entetes = ONGLETS[onglet]
-        for nom, v in valeurs.items():
-            cellule = f"{_lettre(entetes.index(nom))}{numero}"
-            _appel(ws.update, range_name=cellule, values=[[v]], raw=True)
+        donnees = [{"range": f"{_lettre(entetes.index(nom))}{numero}", "values": [[v]]}
+                   for nom, v in valeurs.items()]
+        _appel(ws.batch_update, donnees, raw=True)  # un seul appel pour toutes les cellules
 
     # ------------------------------------------------------------ Drive
     def deposer(self, nom, octets):
